@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MathCheck">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.json">
+  <title>MathCheck</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 16px);
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 4px 12px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--surface-2);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .quick-bar {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .quick-bar select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-2);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+    }
+
+    .btn:active { opacity: 0.85; transform: scale(0.99); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .canvas-card {
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+      border-radius: var(--radius);
+      padding: 10px;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .placeholder {
+      color: var(--muted);
+      text-align: center;
+      padding: 36px 16px;
+      font-size: 14px;
+    }
+
+    #drawCanvas {
+      display: none;
+      border-radius: 10px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      background: #000;
+    }
+
+    .hint {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .result-card {
+      margin-top: 14px;
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: none;
+    }
+
+    .result-card.show { display: block; }
+    .result-card.error { border-color: var(--err); }
+
+    .result-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--surface-2);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .crop-preview {
+      max-height: 72px;
+      max-width: 140px;
+      border-radius: 6px;
+      border: 1px solid var(--surface-2);
+      display: block;
+    }
+
+    .result-body {
+      font-size: 15px;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 6px 0;
+      margin: 6px 0 !important;
+    }
+
+    .math-fallback {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .modal h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-2);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .modal-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin: -4px 0 14px;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MathCheck</h1>
+    <button class="icon-btn" id="openSettingsBtn">Настройки</button>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn btn-primary" id="cameraBtn">Сфоткать</button>
+    <button class="btn" id="galleryBtn">Из галереи</button>
+  </div>
+
+  <div class="quick-bar" id="quickBar">
+    <select id="quickModelSelect" aria-label="Модель">
+      <option value="gemini-helium">gemini-helium</option>
+      <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+      <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+    </select>
+    <select id="quickThinkingSelect" aria-label="Уровень размышления">
+      <option value="MINIMAL">MINIMAL</option>
+      <option value="LOW">LOW</option>
+      <option value="MEDIUM">MEDIUM</option>
+      <option value="HIGH">HIGH</option>
+      <option value="XHIGH">XHIGH</option>
+    </select>
+  </div>
+
+  <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+  <input type="file" id="galleryInput" accept="image/*" hidden>
+
+  <div class="canvas-card" id="canvasWrap">
+    <div class="placeholder" id="placeholder">
+      Сфотографируй лист с решением,<br>затем обведи пальцем нужное уравнение.
+    </div>
+    <canvas id="drawCanvas"></canvas>
+    <div class="hint" id="hintText" style="display:none;">
+      Обведи пальцем область для проверки
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="clearSelBtn" disabled>Сбросить</button>
+    <button class="btn btn-primary" id="checkBtn" disabled>Проверить решение</button>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <div class="result-meta" id="resultMeta" style="display:none;">
+      <img class="crop-preview" id="cropPreview" alt="Отправленный фрагмент">
+      <div id="statsText" style="text-align:right;"></div>
+    </div>
+    <div class="result-body" id="resultBody"></div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>Настройки</h2>
+      <div class="field">
+        <label for="apiKeyInput">Gemini API Key (Google AI Studio)</label>
+        <input type="password" id="apiKeyInput" placeholder="AQ...." autocomplete="off">
+      </div>
+      <div class="modal-note">
+        Ключ сохраняется только в памяти этого браузера (localStorage) и отправляется напрямую в Gemini API.
+      </div>
+      <div class="field">
+        <label for="modelSelect">Модель</label>
+        <select id="modelSelect">
+          <option value="gemini-helium">gemini-helium (рекомендуется)</option>
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+          <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (самая быстрая)</option>
+        </select>
+      </div>
+      <div class="field" id="thinkingGroup">
+        <label for="thinkingSelect">Уровень размышления (Helium / Hydrogen)</label>
+        <select id="thinkingSelect">
+          <option value="MINIMAL">MINIMAL — минимум (только Helium)</option>
+          <option value="LOW">LOW — быстро</option>
+          <option value="MEDIUM">MEDIUM — баланс скорости и точности</option>
+          <option value="HIGH">HIGH — глубокая проверка</option>
+          <option value="XHIGH">XHIGH — максимум для сложных задач</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="closeSettingsBtn">Отмена</button>
+        <button class="btn btn-primary" id="saveSettingsBtn">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'mathcheck_api_key';
+    const STORAGE_MODEL = 'mathcheck_model';
+    const STORAGE_THINKING = 'mathcheck_thinking';
+
+    const ALLOWED_MODELS = new Set([
+      'gemini-helium',
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite'
+    ]);
+    const THINKING_MODELS = new Set(['gemini-helium', 'gemini-4-hydrogen']);
+    const ALLOWED_THINKING = new Set(['MINIMAL', 'LOW', 'MEDIUM', 'HIGH', 'XHIGH']);
+
+    const PROMPT = `Ты — опытный преподаватель математики (уровень старшей школы / матура).
+На изображении выделена область с рукописным решением (если часть листа затемнена белым — проверяй только обведённую зону).
+
+Работай строго в таком порядке:
+1. Аккуратно распознай исходное условие и перепиши его (почерк может быть небрежным). Если какой-то символ невозможно разобрать — честно укажи это.
+2. Не глядя на шаги ученика, самостоятельно реши это условие с нуля, внимательно проверяя знаки, раскрытие скобок, дроби, степени, корни, логарифмы, тригонометрию, ОДЗ и итоговый ответ.
+3. Построчно сравни своё решение с записями ученика на фото.
+4. Итог начни строго с «**Верно**» (если все шаги и ответ корректны) или «**Найдена ошибка**» (если есть ошибка — укажи точную строку/переход, объясни причину и покажи правильный вариант).
+
+Отвечай на русском языке, кратко и по делу. Формулы оформляй в LaTeX ($...$ для строчных, $$...$$ для выносных).`;
+
+    const cameraBtn = document.getElementById('cameraBtn');
+    const galleryBtn = document.getElementById('galleryBtn');
+    const cameraInput = document.getElementById('cameraInput');
+    const galleryInput = document.getElementById('galleryInput');
+    const quickBar = document.getElementById('quickBar');
+    const quickModelSelect = document.getElementById('quickModelSelect');
+    const quickThinkingSelect = document.getElementById('quickThinkingSelect');
+    const canvasWrap = document.getElementById('canvasWrap');
+    const placeholder = document.getElementById('placeholder');
+    const drawCanvas = document.getElementById('drawCanvas');
+    const hintText = document.getElementById('hintText');
+    const clearSelBtn = document.getElementById('clearSelBtn');
+    const checkBtn = document.getElementById('checkBtn');
+    const resultCard = document.getElementById('resultCard');
+    const resultMeta = document.getElementById('resultMeta');
+    const cropPreview = document.getElementById('cropPreview');
+    const statsText = document.getElementById('statsText');
+    const resultBody = document.getElementById('resultBody');
+
+    const settingsModal = document.getElementById('settingsModal');
+    const openSettingsBtn = document.getElementById('openSettingsBtn');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const modelSelect = document.getElementById('modelSelect');
+    const thinkingSelect = document.getElementById('thinkingSelect');
+    const thinkingGroup = document.getElementById('thinkingGroup');
+
+    const sourceCanvas = document.createElement('canvas');
+    const sctx = sourceCanvas.getContext('2d');
+    const dctx = drawCanvas.getContext('2d');
+
+    let hasImage = false;
+    let isDrawing = false;
+    let points = [];
+
+    function lsGet(k, fallback = '') {
+      try { return localStorage.getItem(k) || fallback; } catch { return fallback; }
+    }
+    function lsSet(k, v) {
+      try { localStorage.setItem(k, v); } catch {}
+    }
+
+    function normalizeModel(m) {
+      return ALLOWED_MODELS.has(m) ? m : 'gemini-helium';
+    }
+
+    function normalizeThinking(model, level) {
+      let lvl = ALLOWED_THINKING.has(level) ? level : 'HIGH';
+      if (model !== 'gemini-helium' && lvl === 'MINIMAL') lvl = 'MEDIUM';
+      return lvl;
+    }
+
+    function applyThinkingControls(model, thinkingEl, containerEl, isQuickBar) {
+      const supports = THINKING_MODELS.has(model);
+      if (isQuickBar) {
+        thinkingEl.style.display = supports ? 'block' : 'none';
+        quickBar.style.gridTemplateColumns = supports ? '1.25fr 1fr' : '1fr';
+      } else {
+        containerEl.style.display = supports ? 'block' : 'none';
+      }
+      const minOpt = thinkingEl.querySelector('option[value="MINIMAL"]');
+      if (minOpt) {
+        const allowMin = model === 'gemini-helium';
+        minOpt.disabled = !allowMin;
+        if (!allowMin && thinkingEl.value === 'MINIMAL') {
+          thinkingEl.value = 'MEDIUM';
+        }
+      }
+    }
+
+    function syncQuickUI() {
+      const model = normalizeModel(lsGet(STORAGE_MODEL, 'gemini-helium'));
+      const thinking = normalizeThinking(model, lsGet(STORAGE_THINKING, 'HIGH'));
+      quickModelSelect.value = model;
+      quickThinkingSelect.value = thinking;
+      applyThinkingControls(model, quickThinkingSelect, null, true);
+    }
+
+    quickModelSelect.addEventListener('change', () => {
+      const model = normalizeModel(quickModelSelect.value);
+      const thinking = normalizeThinking(model, quickThinkingSelect.value);
+      lsSet(STORAGE_MODEL, model);
+      lsSet(STORAGE_THINKING, thinking);
+      syncQuickUI();
+    });
+
+    quickThinkingSelect.addEventListener('change', () => {
+      const model = normalizeModel(quickModelSelect.value);
+      const thinking = normalizeThinking(model, quickThinkingSelect.value);
+      lsSet(STORAGE_THINKING, thinking);
+      quickThinkingSelect.value = thinking;
+    });
+
+    function openSettings() {
+      const model = normalizeModel(lsGet(STORAGE_MODEL, 'gemini-helium'));
+      const thinking = normalizeThinking(model, lsGet(STORAGE_THINKING, 'HIGH'));
+      apiKeyInput.value = lsGet(STORAGE_KEY);
+      modelSelect.value = model;
+      thinkingSelect.value = thinking;
+      applyThinkingControls(model, thinkingSelect, thinkingGroup, false);
+      settingsModal.classList.add('open');
+    }
+
+    openSettingsBtn.addEventListener('click', openSettings);
+    closeSettingsBtn.addEventListener('click', () => settingsModal.classList.remove('open'));
+    modelSelect.addEventListener('change', () => {
+      applyThinkingControls(modelSelect.value, thinkingSelect, thinkingGroup, false);
+    });
+    saveSettingsBtn.addEventListener('click', () => {
+      const model = normalizeModel(modelSelect.value);
+      const thinking = normalizeThinking(model, thinkingSelect.value);
+      lsSet(STORAGE_KEY, apiKeyInput.value.trim());
+      lsSet(STORAGE_MODEL, model);
+      lsSet(STORAGE_THINKING, thinking);
+      syncQuickUI();
+      settingsModal.classList.remove('open');
+    });
+
+    syncQuickUI();
+
+    cameraBtn.addEventListener('click', () => cameraInput.click());
+    galleryBtn.addEventListener('click', () => galleryInput.click());
+    cameraInput.addEventListener('change', handleFile);
+    galleryInput.addEventListener('change', handleFile);
+
+    function handleFile(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const MAX_DIM = 1600;
+        const scale = Math.min(1, MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+
+        sourceCanvas.width = w;
+        sourceCanvas.height = h;
+        sctx.drawImage(img, 0, 0, w, h);
+
+        drawCanvas.width = w;
+        drawCanvas.height = h;
+        hasImage = true;
+        points = [];
+
+        placeholder.style.display = 'none';
+        drawCanvas.style.display = 'block';
+        hintText.style.display = 'block';
+        hintText.textContent = 'Обведи пальцем область для проверки (или нажми «Проверить» целиком)';
+        checkBtn.disabled = false;
+        clearSelBtn.disabled = true;
+        resultCard.classList.remove('show', 'error');
+
+        fitCanvasDisplay();
+        redraw();
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        showError('Не удалось прочитать изображение. Попробуй другой снимок.');
+      };
+      img.src = url;
+    }
+
+    function fitCanvasDisplay() {
+      if (!hasImage) return;
+      const maxW = Math.max(220, canvasWrap.clientWidth - 20);
+      const maxH = Math.max(260, Math.floor(window.innerHeight * 0.55));
+      const scale = Math.min(maxW / sourceCanvas.width, maxH / sourceCanvas.height);
+      drawCanvas.style.width = Math.round(sourceCanvas.width * scale) + 'px';
+      drawCanvas.style.height = Math.round(sourceCanvas.height * scale) + 'px';
+    }
+
+    window.addEventListener('resize', fitCanvasDisplay);
+
+    function getCanvasPos(e) {
+      const rect = drawCanvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(drawCanvas.width, (e.clientX - rect.left) * (drawCanvas.width / rect.width))),
+        y: Math.max(0, Math.min(drawCanvas.height, (e.clientY - rect.top) * (drawCanvas.height / rect.height)))
+      };
+    }
+
+    function getPolygonBounds(pts) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of pts) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return { minX, minY, maxX, maxY };
+    }
+
+    function redraw() {
+      if (!hasImage) return;
+      const w = drawCanvas.width;
+      const h = drawCanvas.height;
+      dctx.clearRect(0, 0, w, h);
+      dctx.drawImage(sourceCanvas, 0, 0);
+
+      if (points.length < 2) return;
+
+      const closed = !isDrawing && points.length >= 5;
+      const lineW = Math.max(3, Math.round(w / 220));
+
+      if (closed) {
+        dctx.save();
+        dctx.beginPath();
+        dctx.rect(0, 0, w, h);
+        dctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i++) dctx.lineTo(points[i].x, points[i].y);
+        dctx.closePath();
+        dctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+        dctx.fill('evenodd');
+        dctx.restore();
+      }
+
+      dctx.save();
+      dctx.beginPath();
+      dctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) dctx.lineTo(points[i].x, points[i].y);
+      if (closed) dctx.closePath();
+      dctx.strokeStyle = '#38bdf8';
+      dctx.lineWidth = lineW;
+      dctx.lineJoin = 'round';
+      dctx.lineCap = 'round';
+      dctx.stroke();
+      dctx.restore();
+    }
+
+    drawCanvas.addEventListener('pointerdown', (e) => {
+      if (!hasImage) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try { drawCanvas.setPointerCapture(e.pointerId); } catch {}
+      isDrawing = true;
+      points = [getCanvasPos(e)];
+      redraw();
+    });
+
+    drawCanvas.addEventListener('pointermove', (e) => {
+      if (!isDrawing) return;
+      e.preventDefault();
+      const pt = getCanvasPos(e);
+      const last = points[points.length - 1];
+      if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 4) {
+        points.push(pt);
+        redraw();
+      }
+    });
+
+    function finishStroke() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      const b = getPolygonBounds(points);
+      if (points.length < 5 || (b.maxX - b.minX) < 16 || (b.maxY - b.minY) < 16) {
+        points = [];
+        clearSelBtn.disabled = true;
+        hintText.textContent = 'Обведи пальцем область для проверки (или нажми «Проверить» целиком)';
+      } else {
+        clearSelBtn.disabled = false;
+        hintText.textContent = 'Зона выделена — можно проверять или обвести заново';
+      }
+      redraw();
+    }
+
+    drawCanvas.addEventListener('pointerup', finishStroke);
+    drawCanvas.addEventListener('pointercancel', finishStroke);
+
+    clearSelBtn.addEventListener('click', () => {
+      points = [];
+      clearSelBtn.disabled = true;
+      hintText.textContent = 'Обведи пальцем область для проверки (или нажми «Проверить» целиком)';
+      redraw();
+    });
+
+    function buildPreparedImageDataUrl() {
+      if (points.length < 5) {
+        return sourceCanvas.toDataURL('image/jpeg', 0.85);
+      }
+
+      const b = getPolygonBounds(points);
+      const pad = 16;
+      const x0 = Math.max(0, Math.floor(b.minX - pad));
+      const y0 = Math.max(0, Math.floor(b.minY - pad));
+      const x1 = Math.min(sourceCanvas.width, Math.ceil(b.maxX + pad));
+      const y1 = Math.min(sourceCanvas.height, Math.ceil(b.maxY + pad));
+      const cw = Math.max(1, x1 - x0);
+      const ch = Math.max(1, y1 - y0);
+
+      const crop = document.createElement('canvas');
+      crop.width = cw;
+      crop.height = ch;
+      const cctx = crop.getContext('2d');
+      cctx.drawImage(sourceCanvas, x0, y0, cw, ch, 0, 0, cw, ch);
+
+      cctx.save();
+      cctx.beginPath();
+      cctx.rect(0, 0, cw, ch);
+      cctx.moveTo(points[0].x - x0, points[0].y - y0);
+      for (let i = 1; i < points.length; i++) {
+        cctx.lineTo(points[i].x - x0, points[i].y - y0);
+      }
+      cctx.closePath();
+      cctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      cctx.fill('evenodd');
+      cctx.restore();
+
+      return crop.toDataURL('image/jpeg', 0.88);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderFormattedText(raw) {
+      const blocks = [];
+      const stash = (expr, display) => {
+        const id = blocks.length;
+        blocks.push({ expr: expr.trim(), display });
+        return 'ZZMATH' + id + 'ZZ';
+      };
+
+      let out = raw
+        .replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => stash(expr, true))
+        .replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) => stash(expr, true))
+        .replace(/\\\(([\s\S]+?)\\\)/g, (_, expr) => stash(expr, false))
+        .replace(/\$([^\n$]+?)\$/g, (_, expr) => stash(expr, false));
+
+      out = escapeHtml(out);
+      out = out.replace(/^#{1,3}\s+(.+)$/gm, '<strong>$1</strong>');
+      out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/(^|[^*])\*([^\s*][^*]*?)\*(?!\*)/g, '$1<em>$2</em>');
+      out = out.replace(/\n/g, '<br>');
+
+      out = out.replace(/ZZMATH(\d+)ZZ/g, (_, idx) => {
+        const item = blocks[Number(idx)];
+        if (!item) return '';
+        if (window.katex && typeof window.katex.renderToString === 'function') {
+          try {
+            return window.katex.renderToString(item.expr, {
+              displayMode: item.display,
+              throwOnError: false,
+              strict: false
+            });
+          } catch {}
+        }
+        return item.display
+          ? '<div class="math-fallback">' + escapeHtml(item.expr) + '</div>'
+          : '<code class="math-fallback">' + escapeHtml(item.expr) + '</code>';
+      });
+
+      return out;
+    }
+
+    function showError(msg) {
+      resultCard.classList.add('show', 'error');
+      resultMeta.style.display = 'none';
+      resultBody.textContent = msg;
+    }
+
+    checkBtn.addEventListener('click', async () => {
+      const apiKey = lsGet(STORAGE_KEY).trim();
+      if (!apiKey) {
+        openSettings();
+        apiKeyInput.focus();
+        return;
+      }
+      if (!hasImage) return;
+
+      const model = normalizeModel(lsGet(STORAGE_MODEL, 'gemini-helium'));
+      const thinkingLevel = normalizeThinking(model, lsGet(STORAGE_THINKING, 'HIGH'));
+      const dataUrl = buildPreparedImageDataUrl();
+      const base64 = dataUrl.split(',')[1];
+
+      checkBtn.disabled = true;
+      checkBtn.textContent = 'Проверяю...';
+      resultCard.classList.remove('error');
+      resultCard.classList.add('show');
+      resultMeta.style.display = 'flex';
+      cropPreview.src = dataUrl;
+      statsText.textContent = model + '...';
+      resultBody.textContent = 'Распознаю почерк и проверяю шаги...';
+
+      const payload = {
+        contents: [{
+          parts: [
+            { text: PROMPT },
+            { inlineData: { mimeType: 'image/jpeg', data: base64 } }
+          ]
+        }]
+      };
+
+      if (THINKING_MODELS.has(model)) {
+        payload.generationConfig = {
+          thinkingConfig: { thinkingLevel }
+        };
+      }
+
+      const t0 = performance.now();
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify(payload)
+          }
+        );
+
+        const rawBody = await res.text();
+        let data = {};
+        try { data = JSON.parse(rawBody); } catch {}
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+
+        if (!res.ok) {
+          const errMsg = data?.error?.message || `Ошибка HTTP ${res.status}`;
+          throw new Error(errMsg);
+        }
+
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const text = parts
+          .filter(p => !p.thought && typeof p.text === 'string')
+          .map(p => p.text)
+          .join('\n')
+          .trim();
+
+        if (!text) {
+          const reason = data?.candidates?.[0]?.finishReason || data?.promptFeedback?.blockReason || 'пустой ответ';
+          throw new Error(`Модель не вернула текст (${reason}).`);
+        }
+
+        const tokens = data?.usageMetadata?.totalTokenCount;
+        const levelTag = THINKING_MODELS.has(model) ? ` (${thinkingLevel})` : '';
+        statsText.innerHTML = `${escapeHtml(model + levelTag)}<br>${elapsed} сек` + (tokens ? ` · ${tokens} ток.` : '');
+        resultBody.innerHTML = renderFormattedText(text);
+      } catch (err) {
+        resultCard.classList.add('error');
+        statsText.textContent = 'Ошибка';
+        resultBody.textContent = err.message || 'Сетевая ошибка при запросе к Gemini API.';
+      } finally {
+        checkBtn.disabled = false;
+        checkBtn.textContent = 'Проверить решение';
+      }
+    });
+  </script>
+</body>
+</html>
