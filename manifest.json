@@ -1,0 +1,15 @@
+{
+  "name": "MathCheck",
+  "short_name": "MathCheck",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='36' fill='%230284c7'/><text x='90' y='118' font-size='88' text-anchor='middle' fill='white' font-family='sans-serif'>%E2%88%9A</text></svg>",
+      "sizes": "180x180",
+      "type": "image/svg+xml"
+    }
+  ]
+}
